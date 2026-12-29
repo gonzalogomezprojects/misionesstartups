@@ -19,7 +19,7 @@ def port():
 
 
 def run():
-    server = Path("../startups-misiones-web/.next/standalone/server.js").resolve(
+    server = Path("../web/.next/standalone/server.js").resolve(
         strict=True
     )
     password = secrets.token_urlsafe(32)

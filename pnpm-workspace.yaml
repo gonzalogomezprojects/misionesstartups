@@ -1,6 +1,6 @@
 packages:
-  - startups-misiones-web
-  - startups-misiones-api
+  - web
+  - api
 allowBuilds:
   sharp: true
   esbuild: true

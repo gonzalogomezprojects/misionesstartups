@@ -4,13 +4,13 @@
   "packageManager": "pnpm@11.20.0",
   "scripts": {
     "dev": "pnpm --parallel -r run dev",
-    "build": "pnpm --filter startups-misiones-web build",
+    "build": "pnpm --filter web build",
     "lint": "pnpm -r run lint",
     "test": "pnpm -r run test",
-    "typecheck": "pnpm --filter startups-misiones-web typecheck",
-    "up": "docker compose --env-file startups-misiones-web/.env.docker up --build -d --wait",
-    "down": "docker compose --env-file startups-misiones-web/.env.docker down",
-    "logs": "docker compose --env-file startups-misiones-web/.env.docker logs -f",
-    "seed": "docker compose --env-file startups-misiones-web/.env.docker exec -T api python -m scripts.seed"
+    "typecheck": "pnpm --filter web typecheck",
+    "up": "docker compose --env-file web/.env.docker up --build -d --wait",
+    "down": "docker compose --env-file web/.env.docker down",
+    "logs": "docker compose --env-file web/.env.docker logs -f",
+    "seed": "docker compose --env-file web/.env.docker exec -T api python -m scripts.seed"
   }
 }

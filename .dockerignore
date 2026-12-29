@@ -6,5 +6,5 @@
 **/.venv
 .npm-backup
 **/*.tsbuildinfo
-startups-misiones-api/**
-!startups-misiones-api/package.json
+api/**
+!api/package.json

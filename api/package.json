@@ -1,5 +1,5 @@
 {
-  "name": "startups-misiones-api",
+  "name": "api",
   "private": true,
   "scripts": {
     "dev": "node run.mjs uvicorn app.main:app --reload --env-file .env",

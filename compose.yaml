@@ -15,7 +15,7 @@ services:
       retries: 20
   api:
     build:
-      context: ./startups-misiones-api
+      context: ./api
     environment:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env.docker}
       ALLOW_DEMO_SEED: "true"
@@ -34,7 +34,7 @@ services:
   web:
     build:
       context: .
-      dockerfile: startups-misiones-web/Dockerfile
+      dockerfile: web/Dockerfile
     environment:
       API_BASE_URL: http://api:8000
       USE_MOCK_DATA: "false"

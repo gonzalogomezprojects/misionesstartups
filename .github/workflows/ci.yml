@@ -28,9 +28,9 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter startups-misiones-api run setup
+      - run: pnpm --filter api run setup
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - run: docker build -t startups-misiones-api startups-misiones-api
+      - run: docker build -t api api

@@ -8,9 +8,9 @@ importers:
 
   .: {}
 
-  startups-misiones-api: {}
+  api: {}
 
-  startups-misiones-web:
+  web:
     dependencies:
       '@fontsource-variable/dm-sans':
         specifier: ^5
