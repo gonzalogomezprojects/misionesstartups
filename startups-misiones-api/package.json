@@ -1,0 +1,10 @@
+{
+  "name": "startups-misiones-api",
+  "private": true,
+  "scripts": {
+    "dev": "node run.mjs uvicorn app.main:app --reload --env-file .env",
+    "test": "node run.mjs pytest -q",
+    "lint": "node run.mjs ruff check app tests scripts && node run.mjs ruff format --check app tests scripts",
+    "setup": "node run.mjs pip install -r requirements-dev.txt"
+  }
+}

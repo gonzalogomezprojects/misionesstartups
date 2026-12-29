@@ -1,0 +1,8 @@
+.codegraph/
+node_modules/
+.npm-backup/
+.env*
+!.env.example
+!.env.docker.example
+!.env.development
+*.log

@@ -1,0 +1,10 @@
+**/node_modules
+**/.git
+**/.codegraph
+**/.env*
+**/.next
+**/.venv
+.npm-backup
+**/*.tsbuildinfo
+startups-misiones-api/**
+!startups-misiones-api/package.json

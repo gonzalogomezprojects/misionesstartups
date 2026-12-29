@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+.codegraph
+.env*
+.vercel
+coverage
+*.tsbuildinfo
+*.log
