@@ -1,15 +1,21 @@
 """Load fictional records in the local Compose database only."""
 
-import json
-import os
+from datetime import UTC, datetime, timedelta
+from urllib.parse import urlparse
 
-from app.models import Job, Startup
-from app.repositories import Database
-from app.services import PlatformService
+from psycopg.conninfo import conninfo_to_dict
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.db import make_engine, make_session_factory
+from app.models import Founder, StartupFounder, Submission
+from app.repositories.submissions import SubmissionRepository
+from app.schemas import Job, JobSubmission, Startup, StartupSubmission
+from app.services.moderation import ModerationService
 
 
-def seed(repo):
-    service = PlatformService(repo, "")
+def seed(session: Session) -> None:
+    service = ModerationService(SubmissionRepository(session))
     examples = [
         ("Selva Digital", "Software", "Posadas", "Software para comercios locales."),
         ("Yerba Data", "AgTech", "Apóstoles", "Analítica agrícola para productores."),
@@ -54,18 +60,11 @@ def seed(repo):
         "Jorge Demo",
         "Mar Demo",
     ]
-    rows = [
-        r
-        for r in repo.rows("startup", "approved")
-        if r["contact_email"] == "demo@example.org"
-        and r["payload"]["description"].startswith("[Ejemplo ficticio]")
-    ]
-    jobs = repo.rows("job")
     for i, (name, category, city, description) in enumerate(examples):
-        existing = next((r for r in rows if r["payload"]["name"] == name), None)
-        uid = existing["id"] if existing else f"demo-company-{i}"
-        if not existing and repo.get(uid):
+        uid = f"demo-company-{i}"
+        if session.get(Submission, uid) is not None:
             continue
+        stamp = datetime(2025, 1, 1, tzinfo=UTC) + timedelta(days=i)
         payload = Startup(
             name=name,
             city=city,
@@ -78,29 +77,29 @@ def seed(repo):
             website=f"https://example.org/demo/{i}",
             founded_year=2020 + i,
             geographic_scope="Misiones",
-        ).model_dump(mode="json", exclude_none=True)
-        if existing:
-            repo.execute(
-                "UPDATE submissions SET payload=? WHERE id=?",
-                (json.dumps({**payload, **existing["payload"]}), uid),
-            )
-        else:
-            repo.add(uid, "startup", "demo@example.org", payload)
-            service.decide(uid, "approved")
+        )
+        service.submit(
+            StartupSubmission(
+                type="startup", contact_email="demo@example.org", payload=payload
+            ),
+            uid=uid,
+            created_at=stamp,
+        )
+        service.decide(uid, "approved", published_at=stamp)
+        startup = session.get(Submission, uid).startup
+        # The fixture models a shared identity explicitly, never by matching names.
         for index in [0, 1] if i == 0 else [i]:
-            repo.link_founder(
-                uid,
-                f"demo-founder-{index}",
-                {
-                    "full_name": people[index],
-                    "role": "CTO" if index != i else "CEO",
-                    "professional_bio": "Perfil ficticio del taller de tecnología de Misiones.",
-                },
+            founder_id = f"demo-founder-{index}"
+            founder = session.get(Founder, founder_id) or Founder(
+                id=founder_id,
+                full_name=people[index],
+                professional_bio="Perfil ficticio del taller de tecnología de Misiones.",
+            )
+            startup.founder_links.append(
+                StartupFounder(founder=founder, role="CTO" if index != i else "CEO")
             )
         jid = f"demo-job-{i}"
-        if not repo.get(jid) and not any(
-            r["payload"]["startup_id"] == uid for r in jobs
-        ):
+        if session.get(Submission, jid) is None:
             job = Job(
                 startup_id=uid,
                 title="Desarrollador/a Full Stack",
@@ -111,19 +110,30 @@ def seed(repo):
                 technologies=["TypeScript", "Python"],
                 application_url="https://example.org/postulacion",
             )
-            repo.add(jid, "job", "demo@example.org", job.model_dump(mode="json"))
-            service.decide(jid, "approved")
+            stamp += timedelta(hours=1)
+            service.submit(
+                JobSubmission(
+                    type="job", contact_email="demo@example.org", payload=job
+                ),
+                uid=jid,
+                created_at=stamp,
+            )
+            service.decide(jid, "approved", published_at=stamp)
 
 
 if __name__ == "__main__":
-    from urllib.parse import urlparse
-
-    url = os.environ["DATABASE_URL"]
-    if (
-        urlparse(url).hostname != "postgres"
-        or os.environ.get("ALLOW_DEMO_SEED") != "true"
-    ):
+    # Only the process environment can opt in, not a local .env file.
+    settings = Settings(_env_file=None)
+    url = settings.connection_url
+    if not settings.allow_demo_seed or urlparse(url).hostname != "postgres":
         raise SystemExit("Run pnpm seed in local Compose only.")
-    with Database(url).transaction() as repo:
-        seed(repo)
+    target = conninfo_to_dict(url)
+    if target.get("host") != "postgres" or "hostaddr" in target:
+        raise SystemExit("Run pnpm seed in local Compose only.")
+    engine = make_engine(url)
+    try:
+        with make_session_factory(engine).begin() as session:
+            seed(session)
+    finally:
+        engine.dispose()
     print("Demo data ready")
