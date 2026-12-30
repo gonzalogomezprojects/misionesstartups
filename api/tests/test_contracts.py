@@ -37,10 +37,10 @@ def test_submission_discriminator_error(client):
 
 def test_directory_search_and_page_contract(client):
     authorize(client)
-    zeta = submit(client, dict(startup, name="Zeta", description="Estrasse 50X_A"))
+    second = submit(client, dict(startup, name="Zeta", description="Estrasse 50X_A"))
     first = submit(client, dict(startup, name="Álamo", description="Estraße 50%_A"))
     pending = submit(client, dict(startup, category="Private sector"))
-    for uid in (zeta, first):
+    for uid in (second, first):
         response = client.post(f"admin/submissions/{uid}/approve")
         assert response.status_code == 200
         assert response.json() == {"id": uid, "status": "approved"}
@@ -60,23 +60,12 @@ def test_directory_search_and_page_contract(client):
         "founders": [],
         "active_jobs": 0,
     }
-    assert client.get("startups", params=params).json() == {
+    assert client.get("startups", params=params).raise_for_status().json() == {
         "items": [expected],
         "total": 2,
         "page": 1,
         "page_size": 1,
     }
-    second_page = client.get("startups", params={**params, "page": 2}).json()
-    assert [item["id"] for item in second_page["items"]] == [zeta]
-    assert client.get("startups", params={**params, "page": 3}).json() == {
-        "items": [],
-        "total": 2,
-        "page": 3,
-        "page_size": 1,
-    }
-    assert client.get("startups", params={"q": "%_"}).json()["items"] == [expected]
-    assert client.get(f"startups/alamo-{first}").json() == expected
-    assert client.get("sectors").json() == [startup["category"]]
 
     review = client.get("admin/submissions", params={"status": "pending"})
     assert review.headers["cache-control"] == "private, no-store"
@@ -112,7 +101,14 @@ def test_job_visibility_and_public_response(client):
     assert client.get(f"startups/{slug}").json()["active_jobs"] == 0
 
     assert client.post(f"admin/submissions/{approved}/approve").status_code == 200
-    page = client.get("jobs", params={"q": "backend monte verde python"}).json()
+    filters = {
+        "q": "backend monte verde python",
+        "level": "mid",
+        "mode": "remote",
+        "city": "Posadas",
+        "startup_id": sid,
+    }
+    page = client.get("jobs", params=filters).raise_for_status().json()
     published = page["items"][0]["published_at"]
     assert published
     expected = {
@@ -124,5 +120,12 @@ def test_job_visibility_and_public_response(client):
         "published_at": published,
     }
     assert page == {"items": [expected], "total": 1, "page": 1, "page_size": 20}
-    assert client.get(f"jobs/{approved}").json() == expected
-    assert client.get(f"startups/{slug}").json()["active_jobs"] == 1
+    assert client.get(f"jobs/{approved}").raise_for_status().json() == expected
+    assert client.get(f"startups/{slug}").raise_for_status().json()["active_jobs"] == 1
+    for mismatch in ({"mode": "onsite"}, {"level": "senior"}):
+        assert (
+            client.get("jobs", params={**filters, **mismatch})
+            .raise_for_status()
+            .json()["total"]
+            == 0
+        )

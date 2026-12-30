@@ -28,18 +28,53 @@ def postgres_app(postgres_engine, postgres_url, monkeypatch):
     return create_app()
 
 
-def test_postgres(postgres_app, postgres_engine):
+def test_seed_is_idempotent_on_postgres(postgres_app, postgres_engine):
     sessions = make_session_factory(postgres_engine)
-    for _ in range(2):
-        with sessions.begin() as session:
-            seed(session)
+    snapshots = []
     with TestClient(postgres_app, base_url=BASE_URL) as client:
-        assert client.get("startups").raise_for_status().json()["total"] == 6
-        assert client.get("jobs").raise_for_status().json()["total"] == 6
-        data = client.get("startups?q=stock&stage=Semilla").raise_for_status().json()
-        assert data["total"] == 1
-        assert len(data["items"][0]["founders"]) == 2
-        assert "contact_email" not in str(data)
+        for _ in range(2):
+            with sessions.begin() as session:
+                seed(session)
+            snapshots.append(
+                tuple(
+                    client.get(path).raise_for_status().json()
+                    for path in ("startups", "jobs")
+                )
+            )
+        matched = (
+            client.get("startups", params={"q": "stock", "stage": "Semilla"})
+            .raise_for_status()
+            .json()
+        )
+
+    first, second = snapshots
+    assert first == second
+    startups, jobs = second
+    assert startups["total"] == jobs["total"] == 6
+    companies = {item["name"]: item for item in startups["items"]}
+    assert set(companies) == {
+        "Selva Digital",
+        "Yerba Data",
+        "Paraná Salud",
+        "Guaraní Urban",
+        "Ruta Verde",
+        "Iguazú Cloud",
+    }
+    assert sorted(item["startup_id"] for item in jobs["items"]) == sorted(
+        item["id"] for item in companies.values()
+    )
+    assert all(item["title"] == "Desarrollador/a Full Stack" for item in jobs["items"])
+    assert matched["total"] == 1
+    assert matched["items"] == [companies["Selva Digital"]]
+    selva = {
+        founder["full_name"]: founder
+        for founder in companies["Selva Digital"]["founders"]
+    }
+    assert set(selva) == {"Luz Demo", "Nicolás Demo"}
+    [yerba] = companies["Yerba Data"]["founders"]
+    shared = selva["Nicolás Demo"]
+    assert shared["id"] == yerba["id"]
+    assert (shared["role"], yerba["role"]) == ("CTO", "CEO")
 
 
 @pytest.mark.parametrize("field", ["name", "description", "problem"])

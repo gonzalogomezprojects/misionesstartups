@@ -336,10 +336,10 @@ def capture_selects(engine):
         sql = " ".join(statement.lower().split())
         if sql.startswith(("select ", "with ")):
             selects.append([sql, None])
-            context._stage5_select = selects[-1]
+            context._captured_select = selects[-1]
 
     def after(_conn, cursor, _statement, _params, context, _many):
-        captured = getattr(context, "_stage5_select", None)
+        captured = getattr(context, "_captured_select", None)
         if captured is not None:
             captured[1] = cursor.rowcount
 
